@@ -1,0 +1,205 @@
+{
+  "processing_timestamp": "2025-10-21T13:24:46.400525",
+  "document_type": "CDA",
+  "document": {
+    "id": "CPR-0001",
+    "code": {
+      "code": "34133-9",
+      "display": "Summarization of episode note",
+      "system": "LOINC"
+    },
+    "title": "Comprehensive Patient Record",
+    "effective_time": "20251020120000-0500",
+    "confidentiality": "N",
+    "language": "en-US"
+  },
+  "patient": {
+    "id": "12345678",
+    "name": "John Doe",
+    "gender": "M",
+    "birth_date": "19800315",
+    "marital_status": "M",
+    "telecoms": [
+      "tel:+1-214-555-0123"
+    ],
+    "address": {
+      "street": "123 Maple Street",
+      "city": "Dallas",
+      "state": "TX",
+      "postalCode": "75201",
+      "country": "US",
+      "use": "HP"
+    },
+    "organization": {
+      "id": "2.16.840.1.113883.19.5",
+      "name": "Dallas Family Care"
+    },
+    "preferred_language": "en"
+  },
+  "providers": [
+    {
+      "name": "Mary Anderson",
+      "role": "",
+      "organization": "Dallas Family Care"
+    }
+  ],
+  "encounter": {
+    "id": "ENC-20251018",
+    "period": {
+      "start": "20251018100000-0500",
+      "end": "20251018113000-0500"
+    },
+    "location": "Dallas Family Hospital"
+  },
+  "sections": {
+    "problems_section": {
+      "entries": [
+        {
+          "code": {
+            "code": "44054006",
+            "display": "Diabetes mellitus type 2",
+            "system": "SNOMED-CT"
+          },
+          "effective_time": "20180101",
+          "value": "",
+          "unit": "",
+          "status": ""
+        },
+        {
+          "code": {
+            "code": "38341003",
+            "display": "Hypertension",
+            "system": "SNOMED-CT"
+          },
+          "effective_time": "20190501",
+          "value": "",
+          "unit": "",
+          "status": ""
+        }
+      ],
+      "narrative": "Type 2 Diabetes Mellitus Hypertension Hyperlipidemia"
+    },
+    "allergies_section": {
+      "entries": [
+        {
+          "code": {
+            "code": "416098002",
+            "display": "Allergy to penicillin",
+            "system": "SNOMED-CT"
+          },
+          "effective_time": "",
+          "value": "",
+          "unit": "",
+          "status": ""
+        }
+      ],
+      "narrative": "Allergy to Penicillin \u2013 causes rash"
+    },
+    "medications_section": {
+      "entries": [
+        {
+          "code": {},
+          "effective_time": "BID",
+          "value": "",
+          "unit": "",
+          "status": ""
+        }
+      ],
+      "narrative": "Metformin 500 mg tablet \u2013 Take one tablet twice daily Lisinopril 10 mg tablet \u2013 Take once daily Atorvastatin 20 mg tablet \u2013 Take once daily at bedtime"
+    },
+    "immunizations_section": {
+      "entries": [
+        {
+          "code": {
+            "code": "88",
+            "display": "Influenza vaccine",
+            "system": "CVX"
+          },
+          "effective_time": "20241005",
+          "value": "",
+          "unit": "",
+          "status": ""
+        }
+      ],
+      "narrative": "Influenza vaccine administered 2024-10-05"
+    },
+    "vitals_section": {
+      "entries": [
+        {
+          "code": {
+            "code": "8480-6",
+            "display": "Systolic BP",
+            "system": null
+          },
+          "effective_time": "",
+          "value": "130",
+          "unit": "mmHg",
+          "status": ""
+        },
+        {
+          "code": {
+            "code": "8462-4",
+            "display": "Diastolic BP",
+            "system": null
+          },
+          "effective_time": "",
+          "value": "85",
+          "unit": "mmHg",
+          "status": ""
+        }
+      ],
+      "narrative": "Time BP Pulse Temp 2025-10-18 130/85 78 98.6\u00b0F"
+    },
+    "results_section": {
+      "entries": [
+        {
+          "code": {
+            "code": "4548-4",
+            "display": "Hemoglobin A1C",
+            "system": "LOINC"
+          },
+          "effective_time": "20251010",
+          "value": "7.4",
+          "unit": "%",
+          "status": ""
+        }
+      ],
+      "narrative": "Hemoglobin A1C: 7.4% (High) - collected 2025-10-10"
+    },
+    "procedures_section": {
+      "entries": [
+        {
+          "code": {
+            "code": "80146002",
+            "display": "Appendectomy",
+            "system": "SNOMED-CT"
+          },
+          "effective_time": "20080314",
+          "value": "",
+          "unit": "",
+          "status": ""
+        }
+      ],
+      "narrative": "Appendectomy performed 2008-03-14"
+    },
+    "imaging_section": {
+      "entries": [
+        {
+          "media_type": "image/jpeg",
+          "representation": "B64",
+          "value": "(base64 data truncated)"
+        }
+      ],
+      "narrative": "Chest X-ray 2025-09-10: No acute cardiopulmonary abnormality"
+    },
+    "social_history_section": {
+      "entries": [],
+      "narrative": "Non-smoker. Drinks socially. Exercises 3 times per week."
+    },
+    "plan_of_care_section": {
+      "entries": [],
+      "narrative": "Continue current medications, follow diabetic diet, return for labs in 3 months."
+    }
+  },
+  "processing_status": "completed"
+}

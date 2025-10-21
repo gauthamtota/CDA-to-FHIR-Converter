@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ClinicalDocument xmlns="urn:hl7-org:v3">
+  <recordTarget>
+    <patientRole>
+      <id extension="987654" root="2.16.840.1.113883.19.5"/>
+      <addr>
+        <streetAddressLine>742 Evergreen Terrace</streetAddressLine>
+        <city>Springfield</city>
+        <state>IL</state>
+        <postalCode>62704</postalCode>
+      </addr>
+      <telecom value="tel:+12175559876"/>
+      <telecom value="mailto:patient@example.com"/>
+      <patient>
+        <name>
+          <given>Lisa</given>
+          <family>Simpson</family>
+        </name>
+        <administrativeGenderCode code="F"/>
+        <birthTime value="20040509"/>
+      </patient>
+    </patientRole>
+  </recordTarget>
+  <component>
+    <structuredBody>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.5.1"/>
+          <code code="11450-4" displayName="Problem List"/>
+          <title>Active Problems</title>
+          <entry>
+            <observation>
+              <value code="44054006" displayName="Type 1 diabetes mellitus" codeSystem="2.16.840.1.113883.6.96"/>
+              <statusCode code="active"/>
+              <effectiveTime value="20240315"/>
+            </observation>
+          </entry>
+          <entry>
+            <observation>
+              <value code="195967001" displayName="Asthma" codeSystem="2.16.840.1.113883.6.96"/>
+              <statusCode code="active"/>
+              <effectiveTime value="20240228"/>
+            </observation>
+          </entry>
+          <entry>
+            <observation>
+              <value code="22298006" displayName="Myocardial infarction (history)" codeSystem="2.16.840.1.113883.6.96"/>
+              <statusCode code="completed"/>
+              <effectiveTime value="20231201"/>
+            </observation>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.6.1"/>
+          <code code="48765-2" displayName="Allergies"/>
+          <title>Allergies and Adverse Reactions</title>
+          <entry>
+            <observation>
+              <participant>
+                <code code="294" displayName="Penicillin"/>
+              </participant>
+              <entryRelationship>
+                <observation>
+                  <value displayName="Rash"/>
+                </observation>
+              </entryRelationship>
+            </observation>
+          </entry>
+          <entry>
+            <observation>
+              <participant>
+                <code code="312967" displayName="Ibuprofen"/>
+              </participant>
+              <entryRelationship>
+                <observation>
+                  <value displayName="Angioedema"/>
+                </observation>
+              </entryRelationship>
+            </observation>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.1.1"/>
+          <code code="10160-0" displayName="Medications"/>
+          <title>Medication List</title>
+          <entry>
+            <substanceAdministration>
+              <effectiveTime value="20240401"/>
+              <consumable>
+                <manufacturedProduct>
+                  <manufacturedMaterial>
+                    <code code="860975" displayName="Lisinopril" codeSystem="2.16.840.1.113883.6.88"/>
+                  </manufacturedMaterial>
+                </manufacturedProduct>
+              </consumable>
+              <doseQuantity value="20" unit="mg"/>
+              <routeCode displayName="Oral"/>
+            </substanceAdministration>
+          </entry>
+          <entry>
+            <substanceAdministration>
+              <effectiveTime value="20240412"/>
+              <consumable>
+                <manufacturedProduct>
+                  <manufacturedMaterial>
+                    <code code="617314" displayName="Insulin glargine" codeSystem="2.16.840.1.113883.6.88"/>
+                  </manufacturedMaterial>
+                </manufacturedProduct>
+              </consumable>
+              <doseQuantity value="15" unit="U"/>
+              <routeCode displayName="Subcutaneous"/>
+            </substanceAdministration>
+          </entry>
+          <entry>
+            <substanceAdministration>
+              <effectiveTime value="20240505"/>
+              <consumable>
+                <manufacturedProduct>
+                  <manufacturedMaterial>
+                    <code code="197361" displayName="Albuterol" codeSystem="2.16.840.1.113883.6.88"/>
+                  </manufacturedMaterial>
+                </manufacturedProduct>
+              </consumable>
+              <doseQuantity value="2" unit="puff"/>
+              <routeCode displayName="Inhalation"/>
+            </substanceAdministration>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.7.1"/>
+          <code code="47519-4" displayName="Procedures"/>
+          <title>Procedures and Imaging</title>
+          <entry>
+            <procedure>
+              <code code="73761001" displayName="Magnetic resonance imaging of brain" codeSystem="2.16.840.1.113883.6.96"/>
+              <effectiveTime value="20240215"/>
+            </procedure>
+          </entry>
+          <entry>
+            <procedure>
+              <code code="103693007" displayName="Cardiac stress test" codeSystem="2.16.840.1.113883.6.96"/>
+              <effectiveTime value="20240410"/>
+            </procedure>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.4.1"/>
+          <code code="30954-2" displayName="Results"/>
+          <title>Laboratory Results</title>
+          <entry>
+            <observation>
+              <code code="2339-0" displayName="Glucose [Mass/volume] in Blood"/>
+              <value value="180" unit="mg/dL"/>
+              <effectiveTime value="20240417"/>
+            </observation>
+          </entry>
+          <entry>
+            <observation>
+              <code code="4548-4" displayName="Hemoglobin A1c/Total Hemoglobin"/>
+              <value value="8.2" unit="%"/>
+              <effectiveTime value="20240417"/>
+            </observation>
+          </entry>
+          <entry>
+            <observation>
+              <code code="2093-3" displayName="Cholesterol"/>
+              <value value="210" unit="mg/dL"/>
+              <effectiveTime value="20240322"/>
+            </observation>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.3.1"/>
+          <code code="8716-3" displayName="Vital Signs"/>
+          <title>Vital Signs</title>
+          <entry>
+            <observation>
+              <code code="8480-6" displayName="Systolic blood pressure"/>
+              <value value="128" unit="mmHg"/>
+              <effectiveTime value="20240417"/>
+            </observation>
+          </entry>
+          <entry>
+            <observation>
+              <code code="8462-4" displayName="Diastolic blood pressure"/>
+              <value value="82" unit="mmHg"/>
+              <effectiveTime value="20240417"/>
+            </observation>
+          </entry>
+          <entry>
+            <observation>
+              <code code="8310-5" displayName="Body temperature"/>
+              <value value="37.1" unit="degC"/>
+              <effectiveTime value="20240417"/>
+            </observation>
+          </entry>
+          <entry>
+            <observation>
+              <code code="8867-4" displayName="Heart rate"/>
+              <value value="88" unit="{beats}/min"/>
+              <effectiveTime value="20240417"/>
+            </observation>
+          </entry>
+        </section>
+      </component>
+    </structuredBody>
+  </component>
+</ClinicalDocument>

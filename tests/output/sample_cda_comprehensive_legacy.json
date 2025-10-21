@@ -1,0 +1,56 @@
+{
+  "processing_timestamp": "2025-10-21T13:24:46.398699",
+  "document_type": "CDA",
+  "patient": {
+    "patient_id": "12345678",
+    "name": "John Doe",
+    "gender": "M",
+    "birth_date": "19800315",
+    "address": null,
+    "phone": null,
+    "medical_record_number": "2.16.840.1.113883.19.5"
+  },
+  "clinical_data": {
+    "conditions": [],
+    "allergies": [],
+    "problems": []
+  },
+  "medications": [
+    {
+      "name": "Metformin 500mg tablet",
+      "code": "860975",
+      "code_system": "2.16.840.1.113883.6.88"
+    }
+  ],
+  "procedures": [
+    {
+      "name": "Appendectomy",
+      "code": "80146002",
+      "code_system": "2.16.840.1.113883.6.96",
+      "date": "20080314"
+    }
+  ],
+  "observations": [
+    {
+      "name": "Systolic BP",
+      "code": "8480-6",
+      "value": "130",
+      "unit": "mmHg"
+    },
+    {
+      "name": "Diastolic BP",
+      "code": "8462-4",
+      "value": "85",
+      "unit": "mmHg"
+    },
+    {
+      "name": "Hemoglobin A1C",
+      "code": "4548-4",
+      "value": "7.4",
+      "unit": "%",
+      "date": "20251010"
+    }
+  ],
+  "processing_status": "completed",
+  "extracted_entities": 2
+}

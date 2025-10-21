@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ClinicalDocument xmlns="urn:hl7-org:v3">
+  <recordTarget>
+    <patientRole>
+      <id extension="12345" root="1.2.3.4.5"/>
+      <addr>
+        <streetAddressLine>123 Main St</streetAddressLine>
+        <city>Metropolis</city>
+        <state>NY</state>
+        <postalCode>12345</postalCode>
+      </addr>
+      <telecom value="tel:+15551234567"/>
+      <patient>
+        <name>
+          <given>John</given>
+          <given>Q</given>
+          <family>Public</family>
+        </name>
+        <administrativeGenderCode code="M"/>
+        <birthTime value="19700101"/>
+      </patient>
+    </patientRole>
+  </recordTarget>
+  <component>
+    <structuredBody>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.5.1"/>
+          <code code="11450-4" displayName="Problem List"/>
+          <title>Problems</title>
+          <entry>
+            <observation>
+              <value code="38341003" displayName="Hypertension" codeSystem="2.16.840.1.113883.6.96"/>
+              <statusCode code="active"/>
+              <effectiveTime value="20200101"/>
+            </observation>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.6.1"/>
+          <code code="48765-2" displayName="Allergies"/>
+          <title>Allergies</title>
+          <entry>
+            <observation>
+              <participant>
+                <code code="7982" displayName="Peanuts"/>
+              </participant>
+              <entryRelationship>
+                <observation>
+                  <value displayName="Anaphylaxis"/>
+                </observation>
+              </entryRelationship>
+            </observation>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.1.1"/>
+          <code code="10160-0" displayName="Medications"/>
+          <title>Medications</title>
+          <entry>
+            <substanceAdministration>
+              <consumable>
+                <manufacturedProduct>
+                  <manufacturedMaterial>
+                    <code code="860975" displayName="Lisinopril" codeSystem="2.16.840.1.113883.6.88"/>
+                  </manufacturedMaterial>
+                </manufacturedProduct>
+              </consumable>
+              <doseQuantity value="10" unit="mg"/>
+              <routeCode displayName="Oral"/>
+            </substanceAdministration>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.7.1"/>
+          <code code="47519-4" displayName="Procedures"/>
+          <title>Procedures</title>
+          <entry>
+            <procedure>
+              <code code="80146002" displayName="Appendectomy" codeSystem="2.16.840.1.113883.6.96"/>
+              <effectiveTime value="20181212"/>
+            </procedure>
+          </entry>
+        </section>
+      </component>
+      <component>
+        <section>
+          <templateId root="2.16.840.1.113883.10.20.22.2.4.1"/>
+          <code code="30954-2" displayName="Results"/>
+          <title>Lab Results</title>
+          <entry>
+            <observation>
+              <code code="718-7" displayName="Hemoglobin"/>
+              <value value="14.2" unit="g/dL"/>
+              <effectiveTime value="20200202"/>
+            </observation>
+          </entry>
+        </section>
+      </component>
+    </structuredBody>
+  </component>
+</ClinicalDocument>

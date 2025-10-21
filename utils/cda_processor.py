@@ -1,389 +1,349 @@
-import xml.etree.ElementTree as ET
-import json
-import re
+# cda_processor.py
+from __future__ import annotations
 from datetime import datetime
+from typing import Any, Dict, List, Optional
+from lxml import etree
+import json, re, os
 
+# -----------------------------
+# Namespaces & code-system maps
+# -----------------------------
+NSMAP = {"hl7": "urn:hl7-org:v3"}
+
+# Prefer templateId, then fall back to LOINC section code
+TEMPLATE_ID_TO_SECTION = {
+    "2.16.840.1.113883.10.20.22.2.5.1": "problems_section",
+    "2.16.840.1.113883.10.20.22.2.6.1": "allergies_section",
+    "2.16.840.1.113883.10.20.22.2.1.1": "medications_section",
+    "2.16.840.1.113883.10.20.22.2.7.1": "procedures_section",
+    "2.16.840.1.113883.10.20.22.2.3.1": "results_section",
+    "2.16.840.1.113883.10.20.22.2.4.1": "vitals_section",
+    "2.16.840.1.113883.10.20.22.2.22.1": "encounters_section",
+    # (add more templateIds as needed)
+}
+
+LOINC_CODE_TO_SECTION = {
+    "11450-4": "problems_section",
+    "48765-2": "allergies_section",
+    "10160-0": "medications_section",
+    "47519-4": "procedures_section",
+    "30954-2": "results_section",
+    "8716-3": "vitals_section",
+    "46240-8": "encounters_section",
+    "11369-6": "immunizations_section",
+    "18748-4": "imaging_section",
+    "29762-2": "social_history_section",
+    "18776-5": "plan_of_care_section",
+}
+
+OID_TO_SYSTEM = {
+    "2.16.840.1.113883.6.96": "SNOMED-CT",
+    "2.16.840.1.113883.6.1": "LOINC",
+    "2.16.840.1.113883.6.88": "RXNORM",
+    "2.16.840.1.113883.6.90": "ICD-10-CM",
+    "2.16.840.1.113883.12.292": "CVX",
+}
+
+# -----------------------------
+# Small helpers
+# -----------------------------
+def _first(xs): return xs[0] if xs else None
+def _attr(el, name): return el.get(name) if el is not None else ""
+def _txt(s): return (s or "").strip()
+def _xpath(el, path): return el.xpath(path, namespaces=NSMAP)
+def _clean_ws(s): return re.sub(r"\s+", " ", s.strip()) if s else ""
+
+def _code_dict(code_el):
+    if code_el is None:
+        return {}
+    sys_oid = _attr(code_el, "codeSystem")
+    return {
+        "code": _attr(code_el, "code"),
+        "display": _attr(code_el, "displayName"),
+        "system": OID_TO_SYSTEM.get(sys_oid, sys_oid),
+    }
+
+def _narrative_text(section_el) -> str:
+    return _clean_ws(" ".join(section_el.xpath("./hl7:text//text()", namespaces=NSMAP)))
+
+def _effective_time_str(el) -> str:
+    """
+    Return a representative time string from:
+    - @value on effectiveTime
+    - low/@value .. high/@value
+    - center/@value
+    - period/@value (frequency like BID/TID — not a date, but keep if present)
+    """
+    if el is None:
+        return ""
+    val = _attr(el, "value")
+    if val:
+        return val
+    low = _attr(_first(_xpath(el, "./hl7:low")), "value")
+    high = _attr(_first(_xpath(el, "./hl7:high")), "value")
+    center = _attr(_first(_xpath(el, "./hl7:center")), "value")
+    if low or high:
+        return f"{low or ''}..{high or ''}".strip(".")
+    if center:
+        return center
+    period = _attr(_first(_xpath(el, "./hl7:period")), "value")
+    return period  # may be BID/TID etc.
+
+# -----------------------------
+# CDA Processor
+# -----------------------------
 class CDAProcessor:
-    """Processes HL7 CDA documents and extracts healthcare information"""
-    
     def __init__(self):
-        self.namespace_map = {
-            'hl7': 'urn:hl7-org:v3',
-            'xsi': 'http://www.w3.org/2001/XMLSchema-instance'
-        }
-    
-    def process_cda_file(self, filepath):
-        """Process a CDA file and extract relevant healthcare data"""
+        pass
+
+    def process_cda_file(self, filepath: str) -> Dict[str, Any]:
         try:
-            # Parse XML file
-            tree = ET.parse(filepath)
+            tree = etree.parse(filepath)
             root = tree.getroot()
-            
-            # Extract patient information
-            patient_data = self._extract_patient_data(root)
-            
-            # Extract clinical data
-            clinical_data = self._extract_clinical_data(root)
-            
-            # Extract medications
-            medications = self._extract_medications(root)
-            
-            # Extract procedures
-            procedures = self._extract_procedures(root)
-            
-            # Extract vital signs and observations
-            observations = self._extract_observations(root)
-            
-            processing_result = {
-                'processing_timestamp': datetime.now().isoformat(),
-                'document_type': 'CDA',
-                'patient': patient_data,
-                'clinical_data': clinical_data,
-                'medications': medications,
-                'procedures': procedures,
-                'observations': observations,
-                'processing_status': 'completed',
-                'extracted_entities': len(clinical_data.get('conditions', [])) + len(medications) + len(procedures)
+
+            data = {
+                "processing_timestamp": datetime.now().isoformat(),
+                "document_type": "CDA",
+                "document": self._extract_document_header(root),
+                "patient": self._extract_patient(root),
+                "providers": self._extract_providers(root),
+                "encounter": self._extract_encounter(root),
+                "sections": self._extract_sections(root),
+                "processing_status": "completed",
             }
-            
-            return processing_result
-            
-        except ET.ParseError as e:
-            return {
-                'processing_timestamp': datetime.now().isoformat(),
-                'document_type': 'CDA',
-                'processing_status': 'failed',
-                'error': f'XML parsing error: {str(e)}'
-            }
+
+            out_path = filepath.rsplit(".", 1)[0] + "_extracted.json"
+            with open(out_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+            print(f"✅ Extracted CDA data saved to: {out_path}")
+            return data
+
+        except etree.XMLSyntaxError as e:
+            return self._error(f"XML parsing error: {e}")
         except Exception as e:
-            return {
-                'processing_timestamp': datetime.now().isoformat(),
-                'document_type': 'CDA',
-                'processing_status': 'failed',
-                'error': f'Processing error: {str(e)}'
-            }
-    
-    def _extract_patient_data(self, root):
-        """Extract patient demographic information"""
-        patient_data = {
-            'patient_id': None,
-            'name': None,
-            'gender': None,
-            'birth_date': None,
-            'address': None,
-            'phone': None,
-            'medical_record_number': None
+            return self._error(f"Processing error: {e}")
+
+    # -------------------------
+    # Header / Patient / Providers / Encounter
+    # -------------------------
+    def _extract_document_header(self, root) -> Dict[str, Any]:
+        return {
+            "id": _attr(_first(_xpath(root, "./hl7:id")), "extension") or _attr(_first(_xpath(root, "./hl7:id")), "root"),
+            "code": _code_dict(_first(_xpath(root, "./hl7:code"))),
+            "title": _txt(_first(_xpath(root, "./hl7:title/text()"))),
+            "effective_time": _attr(_first(_xpath(root, "./hl7:effectiveTime")), "value"),
+            "confidentiality": _attr(_first(_xpath(root, "./hl7:confidentialityCode")), "code"),
+            "language": _attr(_first(_xpath(root, "./hl7:languageCode")), "code"),
         }
-        
-        try:
-            # Look for patient information in recordTarget
-            record_target = root.find('.//hl7:recordTarget', self.namespace_map)
-            if record_target is not None:
-                patient_role = record_target.find('.//hl7:patientRole', self.namespace_map)
-                if patient_role is not None:
-                    # Extract patient ID
-                    id_elem = patient_role.find('.//hl7:id', self.namespace_map)
-                    if id_elem is not None:
-                        patient_data['patient_id'] = id_elem.get('extension', '')
-                        patient_data['medical_record_number'] = id_elem.get('root', '')
-                        print(f"DEBUG: Extracted patient_id: {patient_data['patient_id']}")
-                    
-                    # Extract patient name
-                    name_elem = patient_role.find('.//hl7:patient/hl7:name', self.namespace_map)
-                    if name_elem is not None:
-                        given = name_elem.find('.//hl7:given', self.namespace_map)
-                        family = name_elem.find('.//hl7:family', self.namespace_map)
-                        if given is not None and family is not None:
-                            patient_data['name'] = f"{given.text} {family.text}"
-                            print(f"DEBUG: Extracted name: {patient_data['name']}")
-                    
-                    # Extract gender
-                    gender_elem = patient_role.find('.//hl7:patient/hl7:administrativeGenderCode', self.namespace_map)
-                    if gender_elem is not None:
-                        patient_data['gender'] = gender_elem.get('code', '')
-                        print(f"DEBUG: Extracted gender: {patient_data['gender']}")
-                    
-                    # Extract birth date
-                    birth_elem = patient_role.find('.//hl7:patient/hl7:birthTime', self.namespace_map)
-                    if birth_elem is not None:
-                        patient_data['birth_date'] = birth_elem.get('value', '')
-                        print(f"DEBUG: Extracted birth_date: {patient_data['birth_date']}")
-        
-        except Exception as e:
-            print(f"Error extracting patient data: {e}")
-        
-        print(f"DEBUG: Final patient_data: {patient_data}")
-        return patient_data
-    
-    def _extract_clinical_data(self, root):
-        """Extract clinical conditions and diagnoses"""
-        clinical_data = {
-            'conditions': [],
-            'allergies': [],
-            'problems': []
+
+    def _extract_patient(self, root) -> Dict[str, Any]:
+        out: Dict[str, Any] = {}
+        pr = _first(_xpath(root, ".//hl7:recordTarget/hl7:patientRole"))
+        if pr is None:
+            return out
+
+        id_el = _first(_xpath(pr, "./hl7:id"))
+        out["id"] = _attr(id_el, "extension") or _attr(id_el, "root")
+
+        name_el = _first(_xpath(pr, "./hl7:patient/hl7:name"))
+        if name_el is not None:
+            given = " ".join([_txt(x.text) for x in _xpath(name_el, "./hl7:given") if _txt(x.text)])
+            family = _txt(_first(_xpath(name_el, "./hl7:family/text()")))
+            out["name"] = " ".join([given, family]).strip()
+
+        out["gender"] = _attr(_first(_xpath(pr, "./hl7:patient/hl7:administrativeGenderCode")), "code")
+        out["birth_date"] = _attr(_first(_xpath(pr, "./hl7:patient/hl7:birthTime")), "value")
+        out["marital_status"] = _attr(_first(_xpath(pr, "./hl7:patient/hl7:maritalStatusCode")), "code")
+
+        # Telecoms (phone/email URIs)
+        telecoms = []
+        for t in _xpath(pr, "./hl7:telecom"):
+            v = _attr(t, "value")
+            if v:
+                telecoms.append(v)
+        if telecoms:
+            out["telecoms"] = telecoms
+
+        # Address
+        addr = _first(_xpath(pr, "./hl7:addr"))
+        if addr is not None:
+            out["address"] = {
+                "street": " ".join([_txt(x) for x in _xpath(addr, "./hl7:streetAddressLine/text()")]),
+                "city": _txt(_first(_xpath(addr, "./hl7:city/text()"))),
+                "state": _txt(_first(_xpath(addr, "./hl7:state/text()"))),
+                "postalCode": _txt(_first(_xpath(addr, "./hl7:postalCode/text()"))),
+                "country": _txt(_first(_xpath(addr, "./hl7:country/text()"))),
+                "use": _attr(addr, "use"),
+            }
+
+        # Provider Organization
+        org = _first(_xpath(pr, "./hl7:providerOrganization"))
+        if org is not None:
+            out["organization"] = {
+                "id": _attr(_first(_xpath(org, "./hl7:id")), "root") or _attr(_first(_xpath(org, "./hl7:id")), "extension"),
+                "name": _txt(_first(_xpath(org, "./hl7:name/text()"))),
+            }
+
+        # Preferred language (if present)
+        lang = _attr(_first(_xpath(pr, "./hl7:patient/hl7:languageCommunication/hl7:languageCode")), "code")
+        if lang:
+            out["preferred_language"] = lang
+
+        return out
+
+    def _extract_providers(self, root) -> List[Dict[str, Any]]:
+        providers = []
+        for author in _xpath(root, ".//hl7:author"):
+            given = " ".join([_txt(x.text) for x in _xpath(author, ".//hl7:assignedPerson/hl7:name/hl7:given") if _txt(x.text)])
+            family = _txt(_first(_xpath(author, ".//hl7:assignedPerson/hl7:name/hl7:family/text()")))
+            name = " ".join([given, family]).strip()
+            role = _attr(_first(_xpath(author, ".//hl7:functionCode")), "displayName")
+            org = _txt(_first(_xpath(author, ".//hl7:representedOrganization/hl7:name/text()")))
+            if name or org:
+                providers.append({"name": name or None, "role": role or "", "organization": org or None})
+        return providers
+
+    def _extract_encounter(self, root) -> Dict[str, Any]:
+        encounter: Dict[str, Any] = {}
+        enc = _first(_xpath(root, ".//hl7:componentOf/hl7:encompassingEncounter"))
+        if not enc:
+            return encounter
+        encounter["id"] = _attr(_first(_xpath(enc, "./hl7:id")), "extension") or _attr(_first(_xpath(enc, "./hl7:id")), "root")
+        eff = _first(_xpath(enc, "./hl7:effectiveTime"))
+        encounter["period"] = {
+            "start": _attr(_first(_xpath(eff, "./hl7:low")), "value"),
+            "end": _attr(_first(_xpath(eff, "./hl7:high")), "value"),
         }
-        
-        try:
-            # Look for structured body sections
-            sections = root.findall('.//hl7:section', self.namespace_map)
-            print(f"DEBUG: Found {len(sections)} sections")
-            
-            for section in sections:
-                # Check section code to identify type
-                code_elem = section.find('.//hl7:code', self.namespace_map)
-                if code_elem is not None:
-                    section_code = code_elem.get('code', '')
-                    section_name = code_elem.get('displayName', '')
-                    print(f"DEBUG: Processing section {section_code} - {section_name}")
-                    
-                    # Problem list section
-                    if section_code in ['11450-4', '46240-8']:
-                        entries = section.findall('.//hl7:entry', self.namespace_map)
-                        print(f"DEBUG: Found {len(entries)} entries in problem list")
-                        for entry in entries:
-                            observation = entry.find('.//hl7:observation', self.namespace_map)
-                            if observation is not None:
-                                condition = self._extract_condition_from_observation(observation)
-                                if condition:
-                                    clinical_data['conditions'].append(condition)
-                                    print(f"DEBUG: Added condition: {condition}")
-                    
-                    # Allergies section
-                    elif section_code in ['48765-2', '10160-0']:
-                        entries = section.findall('.//hl7:entry', self.namespace_map)
-                        for entry in entries:
-                            allergy = self._extract_allergy_from_entry(entry)
-                            if allergy:
-                                clinical_data['allergies'].append(allergy)
-        
-        except Exception as e:
-            print(f"Error extracting clinical data: {e}")
-        
-        print(f"DEBUG: Final clinical_data: {clinical_data}")
-        return clinical_data
-    
-    def _extract_condition_from_observation(self, observation):
-        """Extract condition information from observation element"""
-        condition = {}
-        
-        try:
-            # Extract condition code
-            value_elem = observation.find('.//hl7:value', self.namespace_map)
-            if value_elem is not None:
-                condition['code'] = value_elem.get('code', '')
-                condition['display_name'] = value_elem.get('displayName', '')
-                condition['code_system'] = value_elem.get('codeSystem', '')
-            
-            # Extract effective time
-            effective_time = observation.find('.//hl7:effectiveTime', self.namespace_map)
-            if effective_time is not None:
-                condition['onset_date'] = effective_time.get('value', '')
-            
-            # Extract status
-            status_code = observation.find('.//hl7:statusCode', self.namespace_map)
-            if status_code is not None:
-                condition['status'] = status_code.get('code', '')
-        
-        except Exception as e:
-            print(f"Error extracting condition: {e}")
-        
-        return condition if condition else None
-    
-    def _extract_allergy_from_entry(self, entry):
-        """Extract allergy information from entry element"""
-        allergy = {}
-        
-        try:
-            observation = entry.find('.//hl7:observation', self.namespace_map)
-            if observation is not None:
-                # Extract allergen
-                participant = observation.find('.//hl7:participant', self.namespace_map)
-                if participant is not None:
-                    code_elem = participant.find('.//hl7:code', self.namespace_map)
-                    if code_elem is not None:
-                        allergy['allergen'] = code_elem.get('displayName', '')
-                        allergy['allergen_code'] = code_elem.get('code', '')
-                
-                # Extract reaction
-                entry_relationship = observation.find('.//hl7:entryRelationship', self.namespace_map)
-                if entry_relationship is not None:
-                    reaction_obs = entry_relationship.find('.//hl7:observation', self.namespace_map)
-                    if reaction_obs is not None:
-                        value_elem = reaction_obs.find('.//hl7:value', self.namespace_map)
-                        if value_elem is not None:
-                            allergy['reaction'] = value_elem.get('displayName', '')
-        
-        except Exception as e:
-            print(f"Error extracting allergy: {e}")
-        
-        return allergy if allergy else None
-    
-    def _extract_medications(self, root):
-        """Extract medication information"""
-        medications = []
-        
-        try:
-            # Look for medication sections
-            sections = root.findall('.//hl7:section', self.namespace_map)
-            
-            for section in sections:
-                code_elem = section.find('.//hl7:code', self.namespace_map)
-                if code_elem is not None and code_elem.get('code') in ['10160-0', '57828-6']:
-                    section_name = code_elem.get('displayName', '')
-                    print(f"DEBUG: Processing medication section: {section_name}")
-                    entries = section.findall('.//hl7:entry', self.namespace_map)
-                    print(f"DEBUG: Found {len(entries)} medication entries")
-                    
-                    for entry in entries:
-                        medication = self._extract_medication_from_entry(entry)
-                        if medication:
-                            medications.append(medication)
-                            print(f"DEBUG: Added medication: {medication}")
-        
-        except Exception as e:
-            print(f"Error extracting medications: {e}")
-        
-        print(f"DEBUG: Final medications: {medications}")
-        return medications
-    
-    def _extract_medication_from_entry(self, entry):
-        """Extract medication details from entry element"""
-        medication = {}
-        try:
-            # Look for substance administration
-            substance_admin = entry.find('.//hl7:substanceAdministration', self.namespace_map)
-            if substance_admin is not None:
-                # Extract medication name - try multiple paths
-                consumable = substance_admin.find('.//hl7:consumable', self.namespace_map)
-                if consumable is not None:
-                    # Try to find manufacturedProduct first
-                    manufactured_product = consumable.find('.//hl7:manufacturedProduct', self.namespace_map)
-                    if manufactured_product is not None:
-                        manufactured_material = manufactured_product.find('.//hl7:manufacturedMaterial', self.namespace_map)
-                        if manufactured_material is not None:
-                            code_elem = manufactured_material.find('.//hl7:code', self.namespace_map)
-                            if code_elem is not None:
-                                medication['name'] = code_elem.get('displayName', '')
-                                medication['code'] = code_elem.get('code', '')
-                                medication['code_system'] = code_elem.get('codeSystem', '')
-                    else:
-                        # Fallback to direct code element in consumable
-                        code_elem = consumable.find('.//hl7:code', self.namespace_map)
-                        if code_elem is not None:
-                            medication['name'] = code_elem.get('displayName', '')
-                            medication['code'] = code_elem.get('code', '')
-                            medication['code_system'] = code_elem.get('codeSystem', '')
-                
-                # Extract dosage
-                dose_quantity = substance_admin.find('.//hl7:doseQuantity', self.namespace_map)
-                if dose_quantity is not None:
-                    medication['dose'] = dose_quantity.get('value', '')
-                    medication['dose_unit'] = dose_quantity.get('unit', '')
-                
-                # Extract route
-                route_code = substance_admin.find('.//hl7:routeCode', self.namespace_map)
-                if route_code is not None:
-                    medication['route'] = route_code.get('displayName', '')
-        except Exception as e:
-            print(f"Error extracting medication: {e}")
-        return medication if medication else None
-    
-    def _extract_procedures(self, root):
-        """Extract procedure information"""
-        procedures = []
-        
-        try:
-            # Look for procedure sections
-            sections = root.findall('.//hl7:section', self.namespace_map)
-            
-            for section in sections:
-                code_elem = section.find('.//hl7:code', self.namespace_map)
-                if code_elem is not None and code_elem.get('code') in ['47519-4', '8716-3']:
-                    entries = section.findall('.//hl7:entry', self.namespace_map)
-                    
-                    for entry in entries:
-                        procedure = self._extract_procedure_from_entry(entry)
-                        if procedure:
-                            procedures.append(procedure)
-        
-        except Exception as e:
-            print(f"Error extracting procedures: {e}")
-        
-        return procedures
-    
-    def _extract_procedure_from_entry(self, entry):
-        """Extract procedure details from entry element"""
-        procedure = {}
-        
-        try:
-            # Look for procedure act
-            procedure_elem = entry.find('.//hl7:procedure', self.namespace_map)
-            if procedure_elem is not None:
-                # Extract procedure code
-                code_elem = procedure_elem.find('.//hl7:code', self.namespace_map)
-                if code_elem is not None:
-                    procedure['name'] = code_elem.get('displayName', '')
-                    procedure['code'] = code_elem.get('code', '')
-                    procedure['code_system'] = code_elem.get('codeSystem', '')
-                
-                # Extract effective time
-                effective_time = procedure_elem.find('.//hl7:effectiveTime', self.namespace_map)
-                if effective_time is not None:
-                    procedure['date'] = effective_time.get('value', '')
-        
-        except Exception as e:
-            print(f"Error extracting procedure: {e}")
-        
-        return procedure if procedure else None
-    
-    def _extract_observations(self, root):
-        """Extract vital signs and lab results"""
-        observations = []
-        
-        try:
-            # Look for vital signs and results sections
-            sections = root.findall('.//hl7:section', self.namespace_map)
-            
-            for section in sections:
-                code_elem = section.find('.//hl7:code', self.namespace_map)
-                if code_elem is not None and code_elem.get('code') in ['8716-3', '30954-2']:
-                    entries = section.findall('.//hl7:entry', self.namespace_map)
-                    
-                    for entry in entries:
-                        observation = self._extract_observation_from_entry(entry)
-                        if observation:
-                            observations.append(observation)
-        
-        except Exception as e:
-            print(f"Error extracting observations: {e}")
-        
-        return observations
-    
-    def _extract_observation_from_entry(self, entry):
-        """Extract observation details from entry element"""
-        observation = {}
-        
-        try:
-            obs_elem = entry.find('.//hl7:observation', self.namespace_map)
-            if obs_elem is not None:
-                # Extract observation code
-                code_elem = obs_elem.find('.//hl7:code', self.namespace_map)
-                if code_elem is not None:
-                    observation['name'] = code_elem.get('displayName', '')
-                    observation['code'] = code_elem.get('code', '')
-                
-                # Extract value
-                value_elem = obs_elem.find('.//hl7:value', self.namespace_map)
-                if value_elem is not None:
-                    observation['value'] = value_elem.get('value', '')
-                    observation['unit'] = value_elem.get('unit', '')
-                
-                # Extract effective time
-                effective_time = obs_elem.find('.//hl7:effectiveTime', self.namespace_map)
-                if effective_time is not None:
-                    observation['date'] = effective_time.get('value', '')
-        
-        except Exception as e:
-            print(f"Error extracting observation: {e}")
-        
-        return observation if observation else None
+        encounter["location"] = _txt(_first(_xpath(enc, ".//hl7:healthCareFacility/hl7:name/text()")))
+        return encounter
+
+    # -------------------------
+    # Sections
+    # -------------------------
+    def _extract_sections(self, root) -> Dict[str, Any]:
+        sections: Dict[str, Any] = {}
+        for sec in _xpath(root, ".//hl7:component/hl7:structuredBody/hl7:component/hl7:section"):
+            sec_name = self._identify_section(sec)
+            if not sec_name:
+                continue
+            entries = self._extract_entries(sec, sec_name)
+            sections[sec_name] = {"entries": entries, "narrative": _narrative_text(sec)}
+        return sections
+
+    def _identify_section(self, section_el) -> Optional[str]:
+        # 1) templateId roots
+        tids = [_attr(t, "root") for t in _xpath(section_el, "./hl7:templateId") if _attr(t, "root")]
+        for tid in tids:
+            if tid in TEMPLATE_ID_TO_SECTION:
+                return TEMPLATE_ID_TO_SECTION[tid]
+        # 2) LOINC code fallback
+        code = _attr(_first(_xpath(section_el, "./hl7:code")), "code")
+        return LOINC_CODE_TO_SECTION.get(code)
+
+    def _extract_entries(self, section_el, sec_name: str) -> List[Dict[str, Any]]:
+        entries: List[Dict[str, Any]] = []
+        for entry in _xpath(section_el, "./hl7:entry"):
+
+            # Immunizations: substanceAdministration
+            if sec_name == "immunizations_section":
+                sb = _first(_xpath(entry, "./hl7:substanceAdministration"))
+                if sb is not None:
+                    code_el = _first(_xpath(sb, ".//hl7:manufacturedMaterial/hl7:code | .//hl7:consumable/hl7:code"))
+                    eff = _effective_time_str(_first(_xpath(sb, "./hl7:effectiveTime")))
+                    entries.append({
+                        "code": _code_dict(code_el),
+                        "effective_time": eff,
+                        "value": "",
+                        "unit": "",
+                        "status": "",
+                    })
+                    continue
+
+            # Imaging: observationMedia
+            if sec_name == "imaging_section":
+                media = _first(_xpath(entry, "./hl7:observationMedia"))
+                if media is not None:
+                    mv = _first(_xpath(media, "./hl7:value"))
+                    entries.append({
+                        "media_type": _attr(mv, "mediaType"),
+                        "representation": _attr(mv, "representation"),
+                        "value": "(base64 data truncated)",
+                    })
+                    continue
+
+            # Generic: observation | procedure | act | substanceAdministration
+            obs = _first(_xpath(entry, ".//hl7:observation | .//hl7:procedure | .//hl7:act | .//hl7:substanceAdministration"))
+            if obs is None:
+                continue
+
+            # Some sections (Problems) may use <act> with <code> as the problem concept
+            # Also, some Observations put the concept in <value> if coded
+            concept = _first(_xpath(obs, "./hl7:code"))
+            if not concept:
+                val_coded = _first(_xpath(obs, "./hl7:value[@code]"))
+                if val_coded is not None:
+                    concept = val_coded
+
+            code = _code_dict(concept)
+            eff = _effective_time_str(_first(_xpath(obs, "./hl7:effectiveTime")))
+
+            # Value/Unit
+            val_el = _first(_xpath(obs, "./hl7:value"))
+            val = _attr(val_el, "value") or _txt(val_el.text) if val_el is not None else ""
+            unit = _attr(val_el, "unit") if val_el is not None else ""
+
+            status = _attr(_first(_xpath(obs, "./hl7:statusCode")), "code")
+
+            item = {
+                "code": code,
+                "effective_time": eff,
+                "value": val or "",
+                "unit": unit or "",
+                "status": status or "",
+            }
+
+            # Harvest nested details like reactions, severity, negation
+            self._harvest_entry_relationships(obs, item)
+            entries.append(item)
+
+        return entries
+
+    def _harvest_entry_relationships(self, el, target: Dict[str, Any]) -> None:
+        neg = _attr(el, "negationInd")
+        if neg:
+            target["negation"] = neg
+
+        # Severity (common C-CDA patterns vary; include both displayName- and code-based cues)
+        sev = _first(_xpath(el, ".//hl7:entryRelationship//hl7:observation[hl7:code/@displayName='Severity']/hl7:value"))
+        if sev is None:
+            sev = _first(_xpath(el, ".//hl7:entryRelationship//hl7:observation[hl7:code/@code='SEV']/hl7:value"))
+        if sev is not None:
+            target["severity"] = _attr(sev, "displayName") or _attr(sev, "code") or _txt(sev.text)
+
+        # Reaction (for allergies)
+        react = _first(_xpath(el, ".//hl7:entryRelationship//hl7:observation[hl7:code/@displayName='Reaction']/hl7:value"))
+        if react is not None:
+            target["reaction"] = _attr(react, "displayName") or _attr(react, "code") or _txt(react.text)
+
+    # -------------------------
+    # Error wrapper
+    # -------------------------
+    def _error(self, msg: str) -> Dict[str, Any]:
+        return {
+            "processing_timestamp": datetime.now().isoformat(),
+            "document_type": "CDA",
+            "processing_status": "failed",
+            "error": msg,
+        }
+
+# -----------------------------
+# CLI
+# -----------------------------
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) < 2:
+        print("Usage: python cda_processor.py <path_to_cda.xml>")
+        sys.exit(1)
+    proc = CDAProcessor()
+    result = proc.process_cda_file(sys.argv[1])
+    print(json.dumps(result, indent=2))

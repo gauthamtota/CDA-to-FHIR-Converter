@@ -1,0 +1,5 @@
+MONGODB_URI = "mongodb://medflowx:Tacmp00!!@localhost:27017/medflowx?authSource=medflowx"
+MONGODB_DATABASE = "medflowx"
+PROCESSING_HISTORY_COLLECTION = "processing_history"
+PATIENTS_COLLECTION = "patients"
+ANALYTICS_COLLECTION = "analytics"
